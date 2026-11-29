@@ -830,6 +830,11 @@
         window.print();
         break;
 
+      case 'lock-app':
+        closeModal();
+        if (GB.Gate && GB.Gate.lock) GB.Gate.lock();
+        break;
+
       // Modal Draft Interactions
       case 'draft-set': {
         syncDraftFromModalForm();
@@ -1151,12 +1156,25 @@
   /* ========================================================================
      BOOTSTRAP
      ======================================================================== */
-  document.addEventListener('DOMContentLoaded', function () {
-    document.addEventListener('click', handleClick);
-    document.addEventListener('input', handleInput);
-    document.addEventListener('change', handleChange);
-    document.addEventListener('submit', handleSubmit);
-    document.addEventListener('keydown', handleKeydown);
+  let listenersBound = false;
+
+  function bootApp() {
+    if (!listenersBound) {
+      document.addEventListener('click', handleClick);
+      document.addEventListener('input', handleInput);
+      document.addEventListener('change', handleChange);
+      document.addEventListener('submit', handleSubmit);
+      document.addEventListener('keydown', handleKeydown);
+      listenersBound = true;
+    }
     renderAll();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (GB.Gate && GB.Gate.init) {
+      GB.Gate.init(bootApp);
+    } else {
+      bootApp();
+    }
   });
 })(window);

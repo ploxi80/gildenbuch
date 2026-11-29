@@ -203,6 +203,9 @@
       desktopNavHtml +
       '</nav>' +
       '<div class="header-actions">' +
+      '<button type="button" class="btn btn-leather btn-icon-sm" data-action="lock-app" title="Gildenbuch sperren" aria-label="Gildenbuch sperren">' +
+      GB.icon('lock', '', 2.1) +
+      '</button>' +
       '<button type="button" class="btn btn-leather btn-sm hide-xs" data-action="open-bulk-add" title="Mehrere Mitglieder auf einmal anlegen">' +
       GB.icon('userPlus', '', 2.2) +
       '<span>Mehrere</span>' +
