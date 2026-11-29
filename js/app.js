@@ -264,6 +264,10 @@
       GB.renderHeroBanner(state, counts) +
       GB.renderBanners(state) +
       tabHtml +
+      '<footer class="app-footer">' +
+      '<span>Privates, nicht-kommerzielles Fan-Projekt · Alle Daten lokal im Browser</span>' +
+      '<button type="button" class="legal-link-btn" data-action="open-legal">Hinweis & Datenschutz</button>' +
+      '</footer>' +
       '</main>' +
       GB.renderMobileBottomNav(state);
 
@@ -833,6 +837,10 @@
       case 'lock-app':
         closeModal();
         if (GB.Gate && GB.Gate.lock) GB.Gate.lock();
+        break;
+
+      case 'open-legal':
+        if (GB.Gate && GB.Gate.openLegalModal) GB.Gate.openLegalModal();
         break;
 
       // Modal Draft Interactions

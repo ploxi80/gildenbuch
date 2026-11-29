@@ -2492,6 +2492,78 @@ textarea:focus-visible {
   cursor: pointer;
 }
 
+.splash-legal-row {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(120, 88, 60, 0.45);
+}
+
+.legal-link-btn {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #b79c7b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 130ms ease;
+}
+
+.legal-link-btn:hover {
+  color: #f4cf7a;
+}
+
+.app-footer {
+  margin-top: 10px;
+  padding: 14px 4px 8px;
+  border-top: 1px solid rgba(112, 82, 56, 0.38);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 11.5px;
+  color: #9e8468;
+}
+
+.legal-backdrop {
+  z-index: 120;
+}
+
+.legal-copy {
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #362214;
+}
+
+.legal-copy h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: #211209;
+}
+
+.legal-copy p {
+  margin: 0 0 6px;
+}
+
+.legal-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.legal-copy code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(189, 160, 112, 0.28);
+}
+
+.legal-copy a {
+  color: #164880;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 @media print {
   body {
     background: #fff !important;

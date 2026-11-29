@@ -135,6 +135,9 @@
       '<span>Auf diesem Gerät entsperrt lassen</span>' +
       '</label>' +
       '</form>' +
+      '<div class="splash-legal-row">' +
+      '<button type="button" class="legal-link-btn" data-open-legal="1">Hinweis & Datenschutz</button>' +
+      '</div>' +
       '</div>' +
       '</div>';
 
@@ -240,11 +243,23 @@
         rememberDevice = Boolean(rememberEl.checked);
       });
     }
+
+    const legalBtn = root.querySelector('[data-open-legal]');
+    if (legalBtn) {
+      legalBtn.addEventListener('click', function () {
+        GB.Gate.openLegalModal();
+      });
+    }
   }
 
   function handleGlobalKeydown(e) {
+    if (e.key === 'Escape' && document.getElementById('legal-modal-backdrop')) {
+      closeLegalModal();
+      return;
+    }
     const root = document.getElementById('splash-gate');
     if (!root || !root.innerHTML) return;
+    if (document.getElementById('legal-modal-backdrop')) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     if (/^[0-9]$/.test(e.key)) {
@@ -259,8 +274,72 @@
     }
   }
 
+  function closeLegalModal() {
+    const existing = document.getElementById('legal-modal-backdrop');
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+  }
+
+  function openLegalModal() {
+    closeLegalModal();
+    const wrap = document.createElement('div');
+    wrap.id = 'legal-modal-backdrop';
+    wrap.className = 'modal-backdrop legal-backdrop';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-labelledby', 'legal-modal-title');
+    wrap.innerHTML =
+      '<div class="modal-sheet" style="max-width:560px">' +
+      '<div class="modal-header leather-panel">' +
+      '<div style="display:flex;align-items:center;gap:10px">' +
+      '<span class="role-emblem size-sm role-veteran">' +
+      GB.icon('shieldCheck') +
+      '</span>' +
+      '<h2 id="legal-modal-title" class="display-font" style="margin:0;font-size:18px">Rechtlicher Hinweis & Datenschutz</h2>' +
+      '</div>' +
+      '<button type="button" class="btn btn-leather btn-icon" data-close-legal="1" aria-label="Schließen">' +
+      GB.icon('x') +
+      '</button>' +
+      '</div>' +
+      '<div class="modal-body legal-copy">' +
+      '<section>' +
+      '<h3>1. Privates, nicht-kommerzielles Projekt</h3>' +
+      '<p>Diese Anwendung ist ein rein privates, nicht-kommerzielles Hilfstool für eine geschlossene Spielergruppe. Es werden keine Waren oder Dienstleistungen angeboten, keine Werbung geschaltet und keine Gewinnerzielungsabsicht verfolgt.</p>' +
+      '</section>' +
+      '<section>' +
+      '<h3>2. Lokale Datenspeicherung (kein eigener Server)</h3>' +
+      '<p>Alle im Gildenbuch eingetragenen Daten (Mitglieder, Punkte, Abmeldungen, Notizen und Einstellungen) werden ausschließlich <strong>lokal im Browser deines eigenen Geräts</strong> (<code>localStorage</code> / <code>sessionStorage</code>) gespeichert. Es findet keine Übertragung dieser Inhalte an einen eigenen Server statt.</p>' +
+      '<p>Es werden <strong>keine Tracking-Cookies</strong>, <strong>keine Analyse-Tools</strong> und <strong>keine externen Schriftarten</strong> (wie Google Fonts) eingebunden.</p>' +
+      '</section>' +
+      '<section>' +
+      '<h3>3. Hosting über GitHub Pages</h3>' +
+      '<p>Diese statische Webseite wird über <strong>GitHub Pages</strong> (GitHub, Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, USA) bereitgestellt. Beim Aufruf der Seite verarbeitet GitHub aus technischen Gründen automatisch Verbindungsdaten (z. B. IP-Adresse, Zeitstempel und Browser-Informationen) in Server-Logfiles zur Auslieferung und Sicherheit der Webseite.</p>' +
+      '<p>Weitere Informationen zur Datenverarbeitung durch GitHub findest du in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub-Datenschutzerklärung</a>.</p>' +
+      '</section>' +
+      '<section>' +
+      '<h3>4. Inoffizielles Fan-Projekt</h3>' +
+      '<p>Dieses Gildenbuch ist ein privates Fan-Tool und steht in keiner Verbindung zu den Entwicklern oder Markeninhabern von <em>Backpack Brawl</em>.</p>' +
+      '</section>' +
+      '</div>' +
+      '<div class="modal-footer">' +
+      '<button type="button" class="btn btn-brass" data-close-legal="1">Verstanden & schließen</button>' +
+      '</div>' +
+      '</div>';
+
+    wrap.addEventListener('click', function (e) {
+      if (e.target === wrap || e.target.closest('[data-close-legal]')) {
+        closeLegalModal();
+      }
+    });
+
+    document.body.appendChild(wrap);
+  }
+
   GB.Gate = {
     isUnlocked: isUnlocked,
+    openLegalModal: openLegalModal,
+    closeLegalModal: closeLegalModal,
     init: function (onUnlock) {
       unlockCallback = onUnlock;
       if (!keyListenerBound) {
