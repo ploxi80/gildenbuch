@@ -1179,6 +1179,19 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    // Register Service Worker on HTTPS/localhost for Chrome PWA installation & offline support
+    // (Skipped automatically when opening index.html locally via file://)
+    if (
+      'serviceWorker' in navigator &&
+      (location.protocol === 'https:' ||
+        location.hostname === 'localhost' ||
+        location.hostname === '127.0.0.1')
+    ) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {
+        // Ignore registration errors gracefully
+      });
+    }
+
     if (GB.Gate && GB.Gate.init) {
       GB.Gate.init(bootApp);
     } else {
