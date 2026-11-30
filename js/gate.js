@@ -47,10 +47,7 @@
     }
   }
 
-  function renderSplash(shake) {
-    const root = document.getElementById('splash-gate');
-    if (!root) return;
-
+  function buildSlotsHtml(isError) {
     let slotsHtml = '';
     for (let i = 0; i < ACCESS_CODE.length; i++) {
       const filled = i < entered.length;
@@ -60,11 +57,57 @@
         (filled ? ' is-filled' : '') +
         (active ? ' is-active' : '') +
         (unlocking ? ' is-ok' : '') +
-        (shake ? ' is-error' : '') +
+        (isError ? ' is-error' : '') +
         '" aria-hidden="true">' +
         (filled ? '<span class="pin-dot"></span>' : '') +
         '</div>';
     }
+    return slotsHtml;
+  }
+
+  function updateSplashUi(shake) {
+    const root = document.getElementById('splash-gate');
+    if (!root) return;
+    if (!root.querySelector('.splash-overlay')) {
+      renderSplash(shake);
+      return;
+    }
+
+    const overlay = root.querySelector('.splash-overlay');
+    const card = root.querySelector('.splash-card');
+    const slotsEl = root.querySelector('.pin-slots');
+    const errEl = root.querySelector('.splash-error');
+    const lockBadge = root.querySelector('.splash-lock-badge');
+    const hiddenInput = document.getElementById('splash-pin-input');
+
+    if (overlay) {
+      overlay.classList.toggle('is-leaving', unlocking);
+    }
+    if (slotsEl) {
+      slotsEl.innerHTML = buildSlotsHtml(Boolean(shake));
+    }
+    if (errEl) {
+      errEl.innerHTML = errorMsg ? GB.escapeHtml(errorMsg) : '&nbsp;';
+    }
+    if (lockBadge) {
+      lockBadge.innerHTML = GB.icon(unlocking ? 'unlock' : 'lock', '', 2.3);
+    }
+    if (hiddenInput && hiddenInput.value !== entered) {
+      hiddenInput.value = entered;
+    }
+    if (card) {
+      card.classList.remove('shake');
+      if (shake) {
+        // Force reflow so consecutive wrong attempts replay the shake animation cleanly
+        void card.offsetWidth;
+        card.classList.add('shake');
+      }
+    }
+  }
+
+  function renderSplash(shake) {
+    const root = document.getElementById('splash-gate');
+    if (!root) return;
 
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'submit'];
     const keypadHtml = keys
@@ -120,7 +163,7 @@
       GB.escapeHtml(entered) +
       '" aria-label="4-stelliger Zugangs-Code" />' +
       '<div class="pin-slots" data-pin-focus="1">' +
-      slotsHtml +
+      buildSlotsHtml(Boolean(shake)) +
       '</div>' +
       '<div class="splash-error" role="alert">' +
       (errorMsg ? GB.escapeHtml(errorMsg) : '&nbsp;') +
@@ -148,7 +191,7 @@
     if (unlocking) return;
     if (entered.length < ACCESS_CODE.length) {
       errorMsg = 'Bitte 4-stelligen Code eingeben.';
-      renderSplash(true);
+      updateSplashUi(true);
       return;
     }
 
@@ -156,7 +199,7 @@
       errorMsg = '';
       unlocking = true;
       persistUnlock();
-      renderSplash(false);
+      updateSplashUi(false);
       setTimeout(function () {
         const root = document.getElementById('splash-gate');
         if (root) root.innerHTML = '';
@@ -168,10 +211,10 @@
       }, 260);
     } else {
       errorMsg = 'Falscher Code – bitte erneut versuchen.';
-      renderSplash(true);
+      updateSplashUi(true);
       setTimeout(function () {
         entered = '';
-        renderSplash(false);
+        updateSplashUi(false);
       }, 420);
     }
   }
@@ -181,7 +224,7 @@
     if (entered.length >= ACCESS_CODE.length) return;
     errorMsg = '';
     entered += digit;
-    renderSplash(false);
+    updateSplashUi(false);
     if (entered.length === ACCESS_CODE.length) {
       setTimeout(tryVerify, 120);
     }
@@ -191,7 +234,7 @@
     if (unlocking || entered.length === 0) return;
     errorMsg = '';
     entered = entered.slice(0, -1);
-    renderSplash(false);
+    updateSplashUi(false);
   }
 
   function bindSplashDomEvents() {
@@ -221,7 +264,7 @@
         if (cleaned !== entered) {
           entered = cleaned;
           errorMsg = '';
-          renderSplash(false);
+          updateSplashUi(false);
           if (entered.length === ACCESS_CODE.length) {
             setTimeout(tryVerify, 120);
           }
