@@ -243,6 +243,16 @@
     );
   }
 
+  function getFileTimestamp() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    return y + '-' + m + '-' + d + '-' + hh + '-' + min;
+  }
+
   GB.downloadGuildBackup = function (data) {
     const payload = JSON.stringify(
       Object.assign({}, data, { exportedAt: new Date().toISOString() }),
@@ -253,7 +263,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'gildenbuch-' + safeSlug(data.settings.guildName) + '-' + GB.getTodayIso() + '.json';
+    a.download = 'gildenbuch-' + safeSlug(data.settings.guildName) + '-' + getFileTimestamp() + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

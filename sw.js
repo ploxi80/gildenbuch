@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gildenbuch-cache-v4';
+const CACHE_NAME = 'gildenbuch-cache-v5';
 
 const PRECACHE_ASSETS = [
   './',
