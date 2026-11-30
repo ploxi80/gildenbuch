@@ -8,12 +8,12 @@
      ======================================================================== */
   const state = {
     data: GB.loadGuildData(),
-    activeTab: 'mitglieder', // 'mitglieder' | 'schnellliste' | 'clan' | 'einstellungen'
+    activeTab: 'schnellliste', // 'mitglieder' | 'schnellliste' | 'clan' | 'einstellungen'
     filter: 'alle',
     roleFilter: 'alle',
-    sortBy: 'rolle',
+    sortBy: 'punkte_desc',
     searchQuery: '',
-    compactDensity: '2line', // '1line' | '2line'
+    compactDensity: '1line', // '1line' | '2line'
     announcementDismissed: false,
 
     // Clan & Chat Tab UI

@@ -88,8 +88,21 @@
       lines.push(b + 'Für Rauswurf vorgemerkt (' + flagged.length + '):' + b);
       flagged.forEach(function (m) {
         const reason = m.kickReason || 'Kein Grund angegeben';
+        const rel = GB.getRelativeActiveInfo(m.lastActiveAt, today, threshold);
+        const isInaktivReason = reason.toLowerCase().indexOf('inaktiv') !== -1;
+        let daysPart = '';
+        if (rel.daysAgo < 999) {
+          if (rel.daysAgo === 0) {
+            daysPart = ' (heute aktiv)';
+          } else {
+            const dayText = rel.daysAgo === 1 ? '1 Tag' : rel.daysAgo + ' Tage';
+            daysPart = isInaktivReason ? ' (' + dayText + ')' : ' (' + dayText + ' inaktiv)';
+          }
+        }
         const warnText = m.warnings > 0 ? ', ' + m.warnings + '/3 Verwarnungen' : '';
-        lines.push('• ' + b + m.name + b + ' – Grund: ' + reason + ' (' + m.weeklyPoints + ' Pkt.' + warnText + ')');
+        lines.push(
+          '• ' + b + m.name + b + ' – Grund: ' + reason + daysPart + ' (' + m.weeklyPoints + ' Pkt.' + warnText + ')'
+        );
       });
       lines.push('');
     }
