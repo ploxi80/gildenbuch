@@ -545,9 +545,8 @@ textarea:focus-visible {
 
 .hero-top-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 10px;
 }
 
@@ -581,16 +580,16 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  min-width: 240px;
-  flex: 1;
-  max-width: 420px;
+  width: 100%;
+  min-width: 0;
 }
 
 .chest-goal-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
   font-size: 11.5px;
   font-weight: 700;
   color: #f3dfc0;
@@ -598,6 +597,7 @@ textarea:focus-visible {
 
 .chest-goal-head .gold-num {
   color: var(--brass-bright);
+  white-space: nowrap;
 }
 
 .progress-track {
@@ -2774,10 +2774,8 @@ textarea:focus-visible {
     gap: 9px;
   }
 
-  .chest-goal-wrap {
-    min-width: 0;
-    width: 100%;
-    max-width: none;
+  .hero-top-row {
+    gap: 8px;
   }
 
   .meta-chip {
