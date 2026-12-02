@@ -68,8 +68,18 @@
     );
   };
 
-  GB.renderStatusPill = function (member, leaveInfo, compact) {
+  GB.renderStatusPill = function (member, leaveInfo, iconOnly) {
+    const iconCls = iconOnly ? ' status-icon-only' : '';
     if (member.status === 'aktiv') {
+      if (iconOnly) {
+        return (
+          '<span class="status-pill st-aktiv' +
+          iconCls +
+          '" title="Status: Aktiv" aria-label="Status: Aktiv">' +
+          GB.icon('checkCircle', '', 2.3) +
+          '</span>'
+        );
+      }
       return (
         '<span class="status-pill st-aktiv">' +
         GB.icon('checkCircle', '', 2.2) +
@@ -77,28 +87,44 @@
       );
     }
     if (member.status === 'probezeit') {
+      if (iconOnly) {
+        return (
+          '<span class="status-pill st-probezeit' +
+          iconCls +
+          '" title="Status: Probezeit" aria-label="Status: Probezeit">' +
+          GB.icon('hourglass', '', 2.3) +
+          '</span>'
+        );
+      }
       return (
         '<span class="status-pill st-probezeit">' +
         GB.icon('hourglass', '', 2.2) +
-        '<span>' +
-        (compact ? 'Probe' : 'Probezeit') +
-        '</span></span>'
+        '<span>Probezeit</span></span>'
       );
     }
     if (member.status === 'abgemeldet') {
       const expired = leaveInfo && leaveInfo.isExpired;
-      const text = expired
-        ? compact
-          ? leaveInfo.shortBadge
-          : 'Prüfen!'
-        : compact && leaveInfo
-          ? leaveInfo.shortBadge
-          : 'Abgemeldet';
+      const summary = leaveInfo ? leaveInfo.summaryText : 'Abgemeldet';
+      if (iconOnly) {
+        return (
+          '<span class="status-pill ' +
+          (expired ? 'st-abgemeldet-expired' : 'st-abgemeldet') +
+          iconCls +
+          '" title="' +
+          esc(summary) +
+          '" aria-label="' +
+          esc(summary) +
+          '">' +
+          GB.icon(expired ? 'alertTriangle' : 'calendarClock', '', 2.3) +
+          '</span>'
+        );
+      }
+      const text = expired ? 'Prüfen!' : 'Abgemeldet';
       return (
         '<span class="status-pill ' +
         (expired ? 'st-abgemeldet-expired' : 'st-abgemeldet') +
         '" title="' +
-        esc(leaveInfo ? leaveInfo.summaryText : 'Abgemeldet') +
+        esc(summary) +
         '">' +
         GB.icon(expired ? 'alertTriangle' : 'calendarClock', '', 2.2) +
         '<span>' +
@@ -106,9 +132,23 @@
         '</span></span>'
       );
     }
+    const kickTitle = member.kickReason ? 'Rauswurf: ' + member.kickReason : 'Rauswurf vorgemerkt';
+    if (iconOnly) {
+      return (
+        '<span class="status-pill st-rauswurf' +
+        iconCls +
+        '" title="' +
+        esc(kickTitle) +
+        '" aria-label="' +
+        esc(kickTitle) +
+        '">' +
+        GB.icon('shieldAlert', '', 2.3) +
+        '</span>'
+      );
+    }
     return (
       '<span class="status-pill st-rauswurf" title="' +
-      esc(member.kickReason || 'Rauswurf vorgemerkt') +
+      esc(kickTitle) +
       '">' +
       GB.icon('shieldAlert', '', 2.2) +
       '<span>Rauswurf</span></span>'
@@ -706,6 +746,10 @@
       (activeInfo.isToday ? 'btn-ok' : 'btn-leather') +
       '" data-action="mark-active" data-id="' +
       esc(member.id) +
+      '" aria-pressed="' +
+      (activeInfo.isToday ? 'true' : 'false') +
+      '" title="' +
+      (activeInfo.isToday ? 'Heute aktiv wieder deaktivieren' : 'Als heute aktiv markieren') +
       '">' +
       GB.icon('check', '', 2.5) +
       '<span>Heute aktiv</span>' +
@@ -922,7 +966,13 @@
           (activeInfo.isToday ? 'btn-ok' : 'btn-leather') +
           ' btn-icon-sm" data-action="mark-active" data-id="' +
           esc(m.id) +
-          '" title="Als heute aktiv markieren">' +
+          '" aria-pressed="' +
+          (activeInfo.isToday ? 'true' : 'false') +
+          '" aria-label="' +
+          (activeInfo.isToday ? 'Heute aktiv wieder deaktivieren' : 'Als heute aktiv markieren') +
+          '" title="' +
+          (activeInfo.isToday ? 'Heute aktiv wieder deaktivieren' : 'Als heute aktiv markieren') +
+          '">' +
           GB.icon('check', '', 2.5) +
           '</button>' +
           '<button type="button" class="btn btn-parchment btn-icon-sm" data-action="open-edit" data-id="' +
@@ -980,7 +1030,7 @@
       ' angezeigt) · Rolle, Held, Status, Aktivität, Verwarnungen & Truhenpunkte</p>' +
       '</div>' +
       '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+      '<div class="quick-overview-controls">' +
       '<div class="density-toggle" role="group" aria-label="Zeilendichte">' +
       '<button type="button" class="density-btn' +
       (!twoLines ? ' active' : '') +
@@ -1447,7 +1497,7 @@
       '</span>' +
       '</div>' +
       '<div class="form-grid cols-3">' +
-      '<div style="grid-column:span 2">' +
+      '<div class="col-span-2">' +
       '<label class="field-label" for="set-guild-name">Gildenname</label>' +
       '<input id="set-guild-name" name="guildName" type="text" class="parchment-input" value="' +
       esc(s.guildName) +
@@ -1586,7 +1636,7 @@
       '<form id="member-modal-form" class="modal-body">' +
       // Name + Joined
       '<div class="form-grid cols-3">' +
-      '<div style="grid-column:span 2">' +
+      '<div class="col-span-2">' +
       '<label class="field-label" for="m-name">Spielername *</label>' +
       '<input id="m-name" name="name" type="text" class="parchment-input" value="' +
       esc(draft.name) +
@@ -1667,7 +1717,7 @@
       // Status Switcher (4 Statuses!)
       '<div style="border-top:1px solid #d5bf9b;padding-top:14px">' +
       '<span class="field-label">Aktueller Status</span>' +
-      '<div class="choice-grid cols-4">' +
+      '<div class="choice-grid cols-4 status-choice-grid">' +
       '<button type="button" class="choice-btn' +
       (draft.status === 'aktiv' ? ' selected-green' : '') +
       '" style="flex-direction:column;gap:3px;min-height:50px" data-action="draft-set" data-field="status" data-val="aktiv">' +
@@ -1819,7 +1869,7 @@
       '</div>' +
       '<div>' +
       '<label class="field-label" for="m-active">Zuletzt aktiv</label>' +
-      '<div style="display:flex;gap:6px">' +
+      '<div class="active-date-row">' +
       '<input id="m-active" name="lastActiveAt" type="date" class="parchment-input mono" value="' +
       esc(draft.lastActiveAt || '') +
       '" />' +

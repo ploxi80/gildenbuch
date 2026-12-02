@@ -60,6 +60,8 @@
       totalPoints: totalPoints,
       trophies: trophies,
       lastActiveAt: typeof raw.lastActiveAt === 'string' && raw.lastActiveAt ? raw.lastActiveAt : today,
+      prevLastActiveAt:
+        typeof raw.prevLastActiveAt === 'string' && raw.prevLastActiveAt ? raw.prevLastActiveAt : undefined,
     };
   }
 

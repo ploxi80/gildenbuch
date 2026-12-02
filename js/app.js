@@ -481,7 +481,9 @@
         return m.id === state.modalEditingId;
       });
       const nextMembers = state.data.members.map(function (m) {
-        return m.id === state.modalEditingId ? Object.assign({}, payload, { id: m.id }) : m;
+        if (m.id !== state.modalEditingId) return m;
+        const keepPrevActive = m.lastActiveAt === payload.lastActiveAt ? m.prevLastActiveAt : undefined;
+        return Object.assign({}, payload, { id: m.id, prevLastActiveAt: keepPrevActive });
       });
 
       let logText = null;
@@ -586,7 +588,6 @@
   }
 
   function handleAdjustPoints(memberId, delta) {
-    const today = GB.getTodayIso();
     const nextMembers = state.data.members.map(function (m) {
       if (m.id !== memberId) return m;
       const nextWeekly = Math.max(0, (m.weeklyPoints || 0) + delta);
@@ -595,7 +596,6 @@
       return Object.assign({}, m, {
         weeklyPoints: nextWeekly,
         totalPoints: nextTotal,
-        lastActiveAt: delta > 0 ? today : m.lastActiveAt,
       });
     });
     commitData(Object.assign({}, state.data, { members: nextMembers }));
@@ -607,12 +607,31 @@
     const target = state.data.members.find(function (m) {
       return m.id === memberId;
     });
+    if (!target) return;
+
+    const wasActiveToday = GB.getRelativeActiveInfo(target.lastActiveAt, today).isToday;
     const nextMembers = state.data.members.map(function (m) {
-      return m.id === memberId ? Object.assign({}, m, { lastActiveAt: today }) : m;
+      if (m.id !== memberId) return m;
+      if (wasActiveToday) {
+        const restoredDate =
+          m.prevLastActiveAt && m.prevLastActiveAt < today ? m.prevLastActiveAt : GB.addDaysIso(today, -1);
+        return Object.assign({}, m, {
+          lastActiveAt: restoredDate,
+          prevLastActiveAt: undefined,
+        });
+      }
+      return Object.assign({}, m, {
+        prevLastActiveAt: m.lastActiveAt && m.lastActiveAt < today ? m.lastActiveAt : m.prevLastActiveAt,
+        lastActiveAt: today,
+      });
     });
     commitData(Object.assign({}, state.data, { members: nextMembers }));
     renderApp();
-    if (target) showToast('„' + target.name + '“ als heute aktiv markiert.');
+    if (wasActiveToday) {
+      showToast('„' + target.name + '“: „Heute aktiv“ deaktiviert.');
+    } else {
+      showToast('„' + target.name + '“ als heute aktiv markiert.');
+    }
   }
 
   function handleMarkAllActiveToday() {
@@ -620,8 +639,14 @@
     let changed = 0;
     const nextMembers = state.data.members.map(function (m) {
       if (m.status === 'aktiv' || m.status === 'probezeit') {
-        if (m.lastActiveAt !== today) changed++;
-        return Object.assign({}, m, { lastActiveAt: today });
+        if (m.lastActiveAt !== today) {
+          changed++;
+          return Object.assign({}, m, {
+            prevLastActiveAt: m.lastActiveAt && m.lastActiveAt < today ? m.lastActiveAt : m.prevLastActiveAt,
+            lastActiveAt: today,
+          });
+        }
+        return m;
       }
       return m;
     });
