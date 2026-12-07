@@ -12,6 +12,10 @@
     filter: 'alle',
     roleFilter: 'alle',
     sortBy: 'punkte_desc',
+    sortLocked: false,
+    lockedOrderIds: null,
+    lockedVisibleIds: null,
+    editingPointsId: null,
     searchQuery: '',
     compactDensity: '1line', // '1line' | '2line'
     announcementDismissed: false,
@@ -36,6 +40,8 @@
   };
 
   let toastTimer = null;
+  let inlinePointsFinalized = false;
+  let inlinePointsRenderTimer = null;
 
   /* ========================================================================
      DERIVED COUNTS & FILTERING
@@ -100,14 +106,14 @@
     };
   }
 
-  function getFilteredMembers() {
+  function filterMembersRaw(members) {
     const today = GB.getTodayIso();
     const s = state.data.settings;
     const threshold = s.inactivityWarningDays || 5;
     const goal = s.weeklyPointGoal || 0;
     const q = state.searchQuery.trim().toLowerCase();
 
-    const filtered = state.data.members.filter(function (m) {
+    return members.filter(function (m) {
       if (state.filter === 'aktiv' && m.status !== 'aktiv') return false;
       if (state.filter === 'probezeit' && m.status !== 'probezeit') return false;
       if (state.filter === 'abgemeldet' && m.status !== 'abgemeldet') return false;
@@ -141,8 +147,10 @@
 
       return true;
     });
+  }
 
-    return filtered.slice().sort(function (a, b) {
+  function sortMembersList(list) {
+    return list.slice().sort(function (a, b) {
       switch (state.sortBy) {
         case 'rolle': {
           const ra = (GB.ROLE_META[a.role] && GB.ROLE_META[a.role].rankOrder) || 99;
@@ -170,6 +178,63 @@
           return 0;
       }
     });
+  }
+
+  function unlockSortOrder() {
+    state.sortLocked = false;
+    state.lockedOrderIds = null;
+    state.lockedVisibleIds = null;
+  }
+
+  function refreshLockedVisibility() {
+    if (!state.sortLocked) return;
+    state.lockedVisibleIds = filterMembersRaw(state.data.members).map(function (m) {
+      return m.id;
+    });
+  }
+
+  function toggleSortLock() {
+    if (state.sortLocked) {
+      unlockSortOrder();
+      renderApp();
+      showToast('Reihenfolge gelöst – Liste wird wieder automatisch sortiert.');
+    } else {
+      state.lockedOrderIds = sortMembersList(state.data.members).map(function (m) {
+        return m.id;
+      });
+      state.lockedVisibleIds = filterMembersRaw(state.data.members).map(function (m) {
+        return m.id;
+      });
+      state.sortLocked = true;
+      renderApp();
+      showToast('Reihenfolge festgesetzt – Spieler springen nicht beim Ändern.');
+    }
+  }
+
+  function getFilteredMembers() {
+    let filtered;
+    if (state.sortLocked && Array.isArray(state.lockedVisibleIds)) {
+      const visibleSet = new Set(state.lockedVisibleIds);
+      filtered = state.data.members.filter(function (m) {
+        return visibleSet.has(m.id);
+      });
+    } else {
+      filtered = filterMembersRaw(state.data.members);
+    }
+
+    if (state.sortLocked && Array.isArray(state.lockedOrderIds)) {
+      const orderMap = new Map();
+      state.lockedOrderIds.forEach(function (id, idx) {
+        orderMap.set(id, idx);
+      });
+      return filtered.slice().sort(function (a, b) {
+        const ia = orderMap.has(a.id) ? orderMap.get(a.id) : Number.MAX_SAFE_INTEGER;
+        const ib = orderMap.has(b.id) ? orderMap.get(b.id) : Number.MAX_SAFE_INTEGER;
+        return ia !== ib ? ia - ib : a.name.localeCompare(b.name, 'de');
+      });
+    }
+
+    return sortMembersList(filtered);
   }
 
   /* ========================================================================
@@ -235,6 +300,11 @@
      RENDER CYCLE (WITH FOCUS PRESERVATION)
      ======================================================================== */
   function renderApp() {
+    if (inlinePointsRenderTimer) {
+      clearTimeout(inlinePointsRenderTimer);
+      inlinePointsRenderTimer = null;
+    }
+
     const appEl = document.getElementById('app');
     if (!appEl) return;
 
@@ -511,6 +581,12 @@
         'join',
         newMember.name + ' wurde als ' + GB.ROLE_META[newMember.role].shortLabel + ' aufgenommen.'
       );
+      if (state.sortLocked) {
+        if (Array.isArray(state.lockedOrderIds)) state.lockedOrderIds.push(newMember.id);
+        if (Array.isArray(state.lockedVisibleIds) && filterMembersRaw([newMember]).length > 0) {
+          state.lockedVisibleIds.push(newMember.id);
+        }
+      }
       showToast('„' + payload.name + '“ zur Gilde hinzugefügt.');
     }
 
@@ -582,6 +658,14 @@
       'join',
       added.length + ' Mitglieder per Schnellaufnahme hinzugefügt.'
     );
+    if (state.sortLocked) {
+      added.forEach(function (nm) {
+        if (Array.isArray(state.lockedOrderIds)) state.lockedOrderIds.push(nm.id);
+        if (Array.isArray(state.lockedVisibleIds) && filterMembersRaw([nm]).length > 0) {
+          state.lockedVisibleIds.push(nm.id);
+        }
+      });
+    }
     closeModal();
     renderApp();
     showToast(added.length + ' ' + (added.length === 1 ? 'Mitglied' : 'Mitglieder') + ' aufgenommen.');
@@ -600,6 +684,73 @@
     });
     commitData(Object.assign({}, state.data, { members: nextMembers }));
     renderApp();
+  }
+
+  function saveInlinePointsValue(memberId, rawValue) {
+    const raw = String(rawValue == null ? '' : rawValue).trim().replace(',', '.');
+    if (raw === '') return false;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return false;
+
+    const nextWeekly = Math.max(0, Math.round(parsed));
+    const target = state.data.members.find(function (m) {
+      return m.id === memberId;
+    });
+    if (!target || (target.weeklyPoints || 0) === nextWeekly) return false;
+
+    const nextMembers = state.data.members.map(function (m) {
+      if (m.id !== memberId) return m;
+      const prevWeekly = m.weeklyPoints || 0;
+      const diff = nextWeekly - prevWeekly;
+      const nextTotal = Math.max(nextWeekly, (m.totalPoints || 0) + diff);
+      return Object.assign({}, m, {
+        weeklyPoints: nextWeekly,
+        totalPoints: nextTotal,
+      });
+    });
+    commitData(Object.assign({}, state.data, { members: nextMembers }));
+    return true;
+  }
+
+  function startInlinePointsEdit(memberId) {
+    if (!memberId) return;
+    state.editingPointsId = memberId;
+    inlinePointsFinalized = false;
+    renderApp();
+    const input = document.getElementById('inline-points-input');
+    if (input) {
+      input.focus();
+      try {
+        input.select();
+      } catch (err) {
+        // Ignore selection errors on unsupported input types
+      }
+    }
+  }
+
+  function commitInlinePointsInput(inputEl, renderNow) {
+    if (!inputEl) return;
+    const memberId = inputEl.getAttribute('data-id');
+    saveInlinePointsValue(memberId, inputEl.value);
+    state.editingPointsId = null;
+    if (renderNow) {
+      inlinePointsFinalized = true;
+      renderApp();
+      inlinePointsFinalized = false;
+    } else {
+      if (inlinePointsRenderTimer) clearTimeout(inlinePointsRenderTimer);
+      inlinePointsRenderTimer = setTimeout(function () {
+        inlinePointsRenderTimer = null;
+        renderApp();
+      }, 0);
+    }
+  }
+
+  function cancelInlinePointsEdit() {
+    state.editingPointsId = null;
+    inlinePointsFinalized = true;
+    renderApp();
+    inlinePointsFinalized = false;
   }
 
   function handleMarkActiveToday(memberId) {
@@ -752,6 +903,7 @@
     }
     state.showPasteBox = false;
     state.pasteJson = '';
+    unlockSortOrder();
     commitData(res.data, 'info', 'JSON-Backup wiederhergestellt (' + res.data.members.length + ' Mitglieder).');
     renderApp();
     showToast('Backup wiederhergestellt (' + res.data.members.length + ' Mitglieder geladen).');
@@ -775,6 +927,7 @@
     switch (action) {
       case 'switch-tab':
         state.activeTab = target.getAttribute('data-tab') || 'mitglieder';
+        state.editingPointsId = null;
         state.confirmNewWeek = false;
         state.confirmResetAll = false;
         renderApp();
@@ -784,6 +937,7 @@
       case 'kpi-filter': {
         const nextF = target.getAttribute('data-filter') || 'alle';
         state.filter = nextF;
+        refreshLockedVisibility();
         if (state.activeTab !== 'mitglieder' && state.activeTab !== 'schnellliste') {
           state.activeTab = 'mitglieder';
         }
@@ -793,6 +947,7 @@
 
       case 'set-filter':
         state.filter = target.getAttribute('data-filter') || 'alle';
+        refreshLockedVisibility();
         renderApp();
         break;
 
@@ -806,8 +961,17 @@
         renderApp();
         break;
 
+      case 'toggle-sort-lock':
+        toggleSortLock();
+        break;
+
+      case 'edit-points-inline':
+        startInlinePointsEdit(target.getAttribute('data-id'));
+        break;
+
       case 'clear-search':
         state.searchQuery = '';
+        refreshLockedVisibility();
         renderApp();
         break;
 
@@ -815,6 +979,7 @@
         state.filter = 'alle';
         state.roleFilter = 'alle';
         state.searchQuery = '';
+        refreshLockedVisibility();
         renderApp();
         break;
 
@@ -1018,6 +1183,7 @@
       case 'clear-sample':
         state.filter = 'alle';
         state.roleFilter = 'alle';
+        unlockSortOrder();
         commitData(
           Object.assign({}, state.data, { members: [], weekHistory: [], isSampleData: false }),
           'info',
@@ -1030,6 +1196,7 @@
       case 'load-sample':
         state.filter = 'alle';
         state.roleFilter = 'alle';
+        unlockSortOrder();
         commitData(
           Object.assign({}, state.data, {
             members: GB.createSampleMembers(),
@@ -1056,6 +1223,7 @@
         state.confirmResetAll = false;
         state.filter = 'alle';
         state.roleFilter = 'alle';
+        unlockSortOrder();
         commitData(
           Object.assign({}, state.data, { members: [], isSampleData: false }),
           'leave',
@@ -1073,6 +1241,7 @@
   function handleInput(e) {
     if (e.target.id === 'roster-search-input') {
       state.searchQuery = e.target.value;
+      refreshLockedVisibility();
       renderApp();
     } else if (e.target.id === 'paste-json-input') {
       state.pasteJson = e.target.value;
@@ -1081,8 +1250,11 @@
 
   function handleChange(e) {
     if (e.target.id === 'roster-sort-select') {
+      const wasLocked = state.sortLocked;
       state.sortBy = e.target.value;
+      if (wasLocked) unlockSortOrder();
       renderApp();
+      if (wasLocked) showToast('Sortierung geändert – Reihenfolge gelöst.');
     } else if (e.target.id === 'json-file-input') {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -1181,8 +1353,38 @@
   }
 
   function handleKeydown(e) {
+    if (e.target && e.target.id === 'inline-points-input') {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitInlinePointsInput(e.target, true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelInlinePointsEdit();
+      }
+      return;
+    }
+
     if (e.key === 'Escape' && state.modalType) {
       closeModal();
+    }
+  }
+
+  function handleFocusout(e) {
+    if (e.target && e.target.id === 'inline-points-input') {
+      if (inlinePointsFinalized) return;
+      if (e.relatedTarget && e.relatedTarget.id === 'roster-sort-select') {
+        saveInlinePointsValue(e.target.getAttribute('data-id'), e.target.value);
+        state.editingPointsId = null;
+        e.relatedTarget.addEventListener(
+          'blur',
+          function () {
+            renderApp();
+          },
+          { once: true }
+        );
+        return;
+      }
+      commitInlinePointsInput(e.target, false);
     }
   }
 
@@ -1198,6 +1400,7 @@
       document.addEventListener('change', handleChange);
       document.addEventListener('submit', handleSubmit);
       document.addEventListener('keydown', handleKeydown);
+      document.addEventListener('focusout', handleFocusout);
       listenersBound = true;
     }
     renderAll();

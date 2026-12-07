@@ -523,7 +523,10 @@
           '</button>'
         : '') +
       '</div>' +
-      '<div class="sort-box">' +
+      '<div class="sort-controls">' +
+      '<div class="sort-box' +
+      (state.sortLocked ? ' is-locked' : '') +
+      '">' +
       '<span class="sort-icon">' +
       GB.icon('arrowUpDown') +
       '</span>' +
@@ -537,6 +540,20 @@
       '<option value="verwarnungen"' + (state.sortBy === 'verwarnungen' ? ' selected' : '') + '>Sortieren: Verwarnungen</option>' +
       '<option value="aktivitaet"' + (state.sortBy === 'aktivitaet' ? ' selected' : '') + '>Zuletzt aktiv (älteste)</option>' +
       '</select>' +
+      '</div>' +
+      '<button type="button" class="sort-lock-btn' +
+      (state.sortLocked ? ' is-locked' : '') +
+      '" data-action="toggle-sort-lock" aria-pressed="' +
+      (state.sortLocked ? 'true' : 'false') +
+      '" title="' +
+      (state.sortLocked
+        ? 'Reihenfolge ist festgesetzt – klicken zum Lösen'
+        : 'Aktuelle Reihenfolge festsetzen (kein Umspringen beim Punkte ändern)') +
+      '" aria-label="' +
+      (state.sortLocked ? 'Reihenfolge lösen' : 'Reihenfolge festsetzen') +
+      '">' +
+      GB.icon(state.sortLocked ? 'lock' : 'unlock', '', 2.2) +
+      '</button>' +
       '</div>' +
       '</div>' +
       '<div class="filter-bar" role="group" aria-label="Schnellfilter">' +
@@ -565,7 +582,7 @@
   /* ========================================================================
      TAB 1: DETAILED MEMBER CARDS
      ======================================================================== */
-  GB.renderMemberCard = function (member, settings) {
+  GB.renderMemberCard = function (member, settings, isEditingPoints) {
     const roleMeta = GB.ROLE_META[member.role] || GB.ROLE_META.mitglied;
     const heroMeta = GB.HERO_META[member.hero] || GB.HERO_META.flex;
     const leaveInfo = member.status === 'abgemeldet' ? GB.getLeaveStatusInfo(member.leaveUntil) : null;
@@ -698,32 +715,55 @@
       ' aria-label="Punkte verringern">' +
       GB.icon('minus') +
       '</button>' +
-      '<button type="button" class="points-display' +
-      (goalReached ? ' goal-met' : '') +
-      '" data-action="open-edit" data-id="' +
-      esc(member.id) +
-      '" title="Wochenpunkte (Gesamt: ' +
-      (member.totalPoints || 0) +
-      ' Pkt.)">' +
-      '<span class="points-display-top">' +
-      '<span style="color:' +
-      (goalReached ? '#c28612' : '#8d714d') +
-      '">' +
-      GB.icon('trophy') +
-      '</span>' +
-      '<span>' +
-      member.weeklyPoints +
-      (goal > 0 ? '<small style="font-weight:500;opacity:0.75">/' + goal + '</small>' : '') +
-      '</span>' +
-      '</span>' +
-      (goal > 0
-        ? '<div class="points-mini-bar' +
+      (isEditingPoints
+        ? '<div class="points-display is-editing' +
           (goalReached ? ' goal-met' : '') +
-          '"><span style="width:' +
-          goalPct +
-          '%"></span></div>'
-        : '<span style="font-size:10px;opacity:0.75;margin-top:2px">Truhenpkt.</span>') +
-      '</button>' +
+          '">' +
+          '<span class="points-display-top">' +
+          '<span style="color:' +
+          (goalReached ? '#c28612' : '#8d714d') +
+          '">' +
+          GB.icon('trophy') +
+          '</span>' +
+          '<input id="inline-points-input" type="number" inputmode="numeric" min="0" step="1" class="inline-points-input mono" data-id="' +
+          esc(member.id) +
+          '" value="' +
+          member.weeklyPoints +
+          '" aria-label="Wochenpunkte für ' +
+          esc(member.name) +
+          '" />' +
+          '</span>' +
+          '</div>'
+        : '<button type="button" class="points-display' +
+          (goalReached ? ' goal-met' : '') +
+          '" data-action="edit-points-inline" data-id="' +
+          esc(member.id) +
+          '" title="Wochenpunkte direkt eingeben (Gesamt: ' +
+          (member.totalPoints || 0) +
+          ' Pkt.)" aria-label="Wochenpunkte von ' +
+          esc(member.name) +
+          ' ändern (' +
+          member.weeklyPoints +
+          ')">' +
+          '<span class="points-display-top">' +
+          '<span style="color:' +
+          (goalReached ? '#c28612' : '#8d714d') +
+          '">' +
+          GB.icon('trophy') +
+          '</span>' +
+          '<span>' +
+          member.weeklyPoints +
+          (goal > 0 ? '<small style="font-weight:500;opacity:0.75">/' + goal + '</small>' : '') +
+          '</span>' +
+          '</span>' +
+          (goal > 0
+            ? '<div class="points-mini-bar' +
+              (goalReached ? ' goal-met' : '') +
+              '"><span style="width:' +
+              goalPct +
+              '%"></span></div>'
+            : '<span style="font-size:10px;opacity:0.75;margin-top:2px">Truhenpkt.</span>') +
+          '</button>') +
       '<button type="button" class="btn btn-parchment btn-icon" data-action="adj-points" data-id="' +
       esc(member.id) +
       '" data-delta="' +
@@ -799,7 +839,7 @@
         ? '<div class="member-grid">' +
           filteredMembers
             .map(function (m) {
-              return GB.renderMemberCard(m, state.data.settings);
+              return GB.renderMemberCard(m, state.data.settings, state.editingPointsId === m.id);
             })
             .join('') +
           '</div>'
@@ -939,19 +979,44 @@
           '</span>' +
           '</span>' +
           GB.renderWarningCards(m.warnings) +
-          '<span class="compact-points-pill' +
-          (goalReached ? ' goal-met' : '') +
-          '" title="Wochen-Truhenpunkte">' +
-          '<span style="color:' +
-          (goalReached ? '#c28612' : '#8c6f4b') +
-          '">' +
-          GB.icon('trophy') +
-          '</span>' +
-          '<span>' +
-          m.weeklyPoints +
-          (goal > 0 ? '/' + goal : '') +
-          '</span>' +
-          '</span>' +
+          (state.editingPointsId === m.id
+            ? '<div class="compact-points-pill is-editing' +
+              (goalReached ? ' goal-met' : '') +
+              '">' +
+              '<span style="color:' +
+              (goalReached ? '#c28612' : '#8c6f4b') +
+              '">' +
+              GB.icon('trophy') +
+              '</span>' +
+              '<input id="inline-points-input" type="number" inputmode="numeric" min="0" step="1" class="inline-points-input compact mono" data-id="' +
+              esc(m.id) +
+              '" value="' +
+              m.weeklyPoints +
+              '" aria-label="Wochenpunkte für ' +
+              esc(m.name) +
+              '" />' +
+              '</div>'
+            : '<button type="button" class="compact-points-pill' +
+              (goalReached ? ' goal-met' : '') +
+              '" data-action="edit-points-inline" data-id="' +
+              esc(m.id) +
+              '" title="Wochenpunkte direkt eingeben (Gesamt: ' +
+              (m.totalPoints || 0) +
+              ' Pkt.)" aria-label="Wochenpunkte von ' +
+              esc(m.name) +
+              ' ändern (' +
+              m.weeklyPoints +
+              ')">' +
+              '<span style="color:' +
+              (goalReached ? '#c28612' : '#8c6f4b') +
+              '">' +
+              GB.icon('trophy') +
+              '</span>' +
+              '<span>' +
+              m.weeklyPoints +
+              (goal > 0 ? '/' + goal : '') +
+              '</span>' +
+              '</button>') +
           '<div class="compact-quick-btns">' +
           '<button type="button" class="btn btn-parchment btn-icon-sm" data-action="adj-points" data-id="' +
           esc(m.id) +
